@@ -2,20 +2,19 @@
 import GuideLayout from '../../layouts/GuideLayout.astro';
 import AdSlot from '../../components/AdSlot.astro';
 const faqs = [
-  { q: "Why doesn’t the Word file look exactly like my PDF?", a: "A PDF stores every letter at a fixed spot on the page. Copying that into Word exactly means hundreds of floating text boxes that fall apart as soon as you type. PDFSherpa rebuilds the text as normal paragraphs instead, so editing is easy, but columns, tables and images are not copied." },
+  { q: "Will the Word file look like my PDF?", a: "Yes. Each PDF page starts a new Word page of the same size, text keeps its font and style, and boxes and grids become real Word tables with the same lines. Because it is built from normal paragraphs and tables, every word is editable and the file scrolls smoothly in Word." },
   { q: "What about scanned PDFs?", a: "A scan contains pictures of pages, not text. PDFSherpa detects this and offers to recognise the text with OCR (English, Urdu or Hindi) before creating the Word file." },
   { q: "Can I convert PDF to Word on my phone?", a: "Yes. The tool runs in Safari on iPhone and Chrome on Android. The .docx goes to your Files app or Downloads folder and opens in the Word or Google Docs app." },
   { q: "Is it safe for a CV or contract?", a: "Yes. The PDF is read and the Word file is built inside your browser. Nothing is uploaded, so the document never reaches a server." },
 ];
 ---
 <GuideLayout slug="convert-pdf-to-word-free" faqs={faqs}>
-<p><strong>Short answer:</strong> open <a href="/pdf-to-word">PDF to Word</a>, select your PDF and click <strong>Convert to Word</strong>. You get an editable .docx with real headings, paragraphs and lists. It’s free, there’s no watermark or signup, and the file never leaves your device.</p>
+<p><strong>Short answer:</strong> open <a href="/pdf-to-word">PDF to Word</a>, select your PDF and click <strong>Convert to Word</strong>. You get a .docx that looks like the PDF, page for page, built from normal Word paragraphs and tables you can edit. It’s free, there’s no watermark or signup, and the file never leaves your device.</p>
 
   <h2>Step by step</h2>
   <ol>
     <li>Open <a href="/pdf-to-word">pdfsherpa.com/pdf-to-word</a> on your computer or phone.</li>
     <li>Tap <strong>Select PDF</strong>, or drop the file on the box.</li>
-    <li>Leave <strong>Start a new Word page where each PDF page begins</strong> on to keep the original pages. Turn it off for one continuous document, which is easier to re-format.</li>
     <li>Click <strong>Convert to Word</strong> and download the .docx.</li>
     <li>Open it in Microsoft Word, Google Docs, Pages or LibreOffice and edit as usual.</li>
   </ol>
@@ -24,13 +23,14 @@ const faqs = [
 
   <h2>What you get, and what you don’t</h2>
   <p>
-    The converter is built for <strong>changing the words</strong>. Headings become Word’s Heading 1–4 styles, so they appear in the navigation pane
-    and you can restyle the whole document in one click. Lines are joined back into paragraphs, words split by a hyphen are mended, bold and italic
-    words keep their style, centred titles stay centred, and bullet lists become real Word lists. It works with any language, including Urdu and Hindi.
+    The Word file follows the PDF's layout with Word's own parts: paragraphs with the same fonts, sizes, colours, indents and spacing,
+    tab stops for text in columns, and real tables for boxes, grids and bordered areas, with the same borders, merged cells and shading.
+    Small square boxes become ☐ characters, pictures stay at their original size, and each PDF page starts a new Word page.
   </p>
   <p>
-    Images, tables, columns, colours and fonts are left out. If you need the pictures too, save them separately with
-    <a href="/extract-images-from-pdf">Extract Images</a> and paste them back in.
+    Nothing sits in floating frames or text boxes, so you can click anywhere and type, fill in a form's empty boxes, and scroll a long
+    document without Word slowing down. The trade-off: positions are close to the PDF but not pinned, so a box can move a few points,
+    and charts or decorative drawings are left out. Save pictures separately with <a href="/extract-images-from-pdf">Extract Images</a> if you need them.
   </p>
 
   <h2>Choose the right tool for the job</h2>

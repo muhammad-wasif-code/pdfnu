@@ -9,6 +9,7 @@ import { friendlyError } from '../lib/errors';
 import { downloadBlob } from '../lib/download';
 import type { OcrLang } from '../lib/ocr';
 import type { Block } from '../lib/markdown';
+import type { DocxBlock } from '../lib/docxWrite';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const OCR_DPI = 250;
@@ -21,36 +22,97 @@ function ocrBlocks(text: string): Block[] {
   return text.split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).map((t) => ({ type: 'p', text: t }));
 }
 
+/** Pictures of page areas (top-down page points), drawn by pdf.js at about 220 dpi. */
+async function cropAreas(page: any, areas: [number, number, number, number][], maxPixels: number) {
+  const base = page.getViewport({ scale: 1 });
+  let scale = 220 / 72;
+  if (base.width * base.height * scale * scale > maxPixels) scale = Math.sqrt(maxPixels / (base.width * base.height));
+  const vp = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.floor(vp.width)); canvas.height = Math.max(1, Math.floor(vp.height));
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  try { await page.render({ canvasContext: ctx, viewport: vp, canvas } as any).promise; } catch { canvas.width = canvas.height = 0; return areas.map((bbox) => ({ bbox, img: null })); }
+  const out = [];
+  for (const bbox of areas) {
+    const x = Math.floor(bbox[0] * scale), y = Math.floor(bbox[1] * scale);
+    const w = Math.max(1, Math.ceil((bbox[2] - bbox[0]) * scale)), h = Math.max(1, Math.ceil((bbox[3] - bbox[1]) * scale));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d')!.drawImage(canvas, x, y, w, h, 0, 0, w, h);
+    const blob: Blob | null = await new Promise((res) => c.toBlob(res, 'image/png'));
+    out.push({ bbox, img: blob ? { bytes: new Uint8Array(await blob.arrayBuffer()), ext: 'png' as const } : null });
+    c.width = c.height = 0;
+  }
+  canvas.width = canvas.height = 0;
+  return out;
+}
+
 export default function PdfToWord() {
   const [file, setFile] = useState<File | null>(null);
-  const [pageBreaks, setPageBreaks] = useState(true);
   const [lang, setLang] = useState<OcrLang>('eng');
   const [phase, setPhase] = useState<'edit' | 'working' | 'done' | 'empty'>('edit');
   const [progress, setProgress] = useState({ label: '', value: 0 });
-  const [out, setOut] = useState<{ blob: Blob; pages: number; headings: number; ocr: boolean } | null>(null);
+  const [out, setOut] = useState<{ blob: Blob; pages: number; headings: number; ocr: boolean; tables?: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const build = async (blocks: Block[], pages: number, size: { w: number; h: number }, ocr: boolean) => {
+  const build = async (blocks: DocxBlock[], pages: number, size: { w: number; h: number }, ocr: boolean) => {
     const { blocksToDocx } = await import('../lib/docxWrite');
     setProgress({ label: 'Building Word file…', value: 0.97 });
-    const bytes = await blocksToDocx(blocks, { pageWidth: size.w, pageHeight: size.h, pageBreaks, title: stripExt(file!.name) });
+    const bytes = await blocksToDocx(blocks, { pageWidth: size.w, pageHeight: size.h, pageBreaks: true, title: stripExt(file!.name) });
     setOut({ blob: new Blob([bytes as BlobPart], { type: DOCX }), pages, headings: blocks.filter((b) => b.type === 'h').length, ocr });
     setPhase('done');
   };
 
+  /**
+   * The Word file follows the PDF's layout with normal Word parts only: paragraphs with the PDF's
+   * indents, spacing and tab stops, real tables for boxes and grids, inline pictures. Nothing is
+   * pinned to a position (no frames or floating shapes), so the file stays small and scrolls smoothly.
+   */
   const convert = async () => {
     if (!file) return;
     setError(null); setPhase('working');
     try {
-      const [{ readPdf }, { openPdf }, { readLines, toBlocks }] = await Promise.all([import('../lib/pdfFile'), import('../lib/pdfjs'), import('../lib/markdown')]);
+      const [{ readPdf }, { openPdf, loadPdfJs, MAX_CANVAS_PIXELS }, { pageLayout, dropHiddenGlyphs }, { layoutsToFlowDocx, artRegions }, { imageBytes }] = await Promise.all([
+        import('../lib/pdfFile'), import('../lib/pdfjs'), import('../lib/pdfExact'), import('../lib/flowDocx'), import('../lib/pdfImage')
+      ]);
+      const pdfjs = await loadPdfJs();
       const pdf = await readPdf(file);
       const doc = await openPdf(pdf.bytes.slice());
       try {
-        const vp = (await doc.getPage(1)).getViewport({ scale: 1 });
-        const lines = await readLines(doc, (n, of) => setProgress({ label: `Reading page ${n} of ${of}…`, value: (n / of) * 0.9 }), { styles: true });
-        const blocks = toBlocks(lines);
-        if (!blocks.some((b) => b.type !== 'page')) { setPhase('empty'); return; }
-        await build(blocks, doc.numPages, { w: vp.width, h: vp.height }, false);
+        const layouts: import('../lib/pdfExact').PageLayout[] = [];
+        const pictures = new Map<object, { bytes: Uint8Array; ext: 'png' | 'jpeg' }>();
+        let glyphs = 0;
+        for (let n = 1; n <= doc.numPages; n++) {
+          setProgress({ label: `Reading page ${n} of ${doc.numPages}…`, value: (n / doc.numPages) * 0.85 });
+          const page = await doc.getPage(n);
+          const vp = page.getViewport({ scale: 1 });
+          let ol: any = { fnArray: [], argsArray: [] };
+          try { ol = await page.getOperatorList(); } catch { /* an unreadable page stays blank */ }
+          const L = pageLayout(ol, pdfjs.OPS as any, vp, (name) => page.commonObjs.get(name));
+          dropHiddenGlyphs(L);
+          // charts, logos and diagrams go into Word as pictures of exactly that area
+          const areas = artRegions(L);
+          if (areas.length) L.art = await cropAreas(page, areas, MAX_CANVAS_PIXELS);
+          glyphs += L.glyphs.length;
+          // pictures are read now, while the page's objects are still loaded
+          for (const im of L.images) {
+            let obj: any = im.inline;
+            if (!obj && im.id) {
+              const store = im.id.startsWith('g_') ? page.commonObjs : page.objs;
+              obj = await new Promise<any>((res) => { try { store.get(im.id!, res); } catch { res(null); } });
+            }
+            const bytes = obj ? await imageBytes(obj) : null;
+            if (bytes) pictures.set(im, { bytes, ext: bytes[0] === 0x89 ? 'png' : 'jpeg' });
+          }
+          layouts.push(L);
+          page.cleanup();
+        }
+        if (!glyphs && !pictures.size) { setPhase('empty'); return; } // a scan with no pictures: offer OCR
+        setProgress({ label: 'Building Word file…', value: 0.9 });
+        const { bytes, report } = await layoutsToFlowDocx(layouts, async (_p, im) => pictures.get(im) ?? null, { title: stripExt(file.name) },
+          (n, of) => setProgress({ label: `Building page ${n} of ${of}…`, value: 0.9 + (n / of) * 0.08 }));
+        setOut({ blob: new Blob([bytes as BlobPart], { type: DOCX }), pages: doc.numPages, headings: 0, ocr: false, tables: report.tables });
+        setPhase('done');
       } finally { await doc.destroy(); }
     } catch (e) { setError(friendlyError(e).message); setPhase('edit'); }
   };
@@ -94,8 +156,10 @@ export default function PdfToWord() {
   if (phase === 'done' && out && file) {
     return (
       <div class="card p-4 sm:p-6">
-        <ResultCard title="Your Word document is ready!" stats={[['Pages', String(out.pages)], [out.ocr ? 'Source' : 'Headings', out.ocr ? 'OCR' : String(out.headings)], ['Size', formatBytes(out.blob.size)]]}
-          highlight={out.ocr ? 'The text was recognised from the scan, so check names and numbers before you use it.' : 'Text, headings, bold and italic are fully editable. Open the file in Word, Google Docs, Pages or LibreOffice.'}
+        <ResultCard title="Your Word document is ready!" stats={[['Pages', String(out.pages)], out.tables != null ? ['Tables', String(out.tables)] : [out.ocr ? 'Source' : 'Headings', out.ocr ? 'OCR' : String(out.headings)], ['Size', formatBytes(out.blob.size)]]}
+          highlight={out.tables != null
+            ? 'Laid out like the PDF with normal Word paragraphs and tables, so you can click anywhere to edit and type into the boxes, and it scrolls smoothly.'
+            : out.ocr ? 'The text was recognised from the scan, so check names and numbers before you use it.' : 'Text, headings, bold and italic are fully editable. Open the file in Word, Google Docs, Pages or LibreOffice.'}
           onDownload={() => downloadBlob(out.blob, `${stripExt(file.name)}.docx`, DOCX)} downloadLabel="Download .docx" onReset={reset} resetLabel="Convert another PDF" />
       </div>
     );
@@ -117,12 +181,8 @@ export default function PdfToWord() {
       )}
       {file && (phase === 'edit' || phase === 'working') && (
         <>
-          <label class="flex min-h-11 items-center gap-3 text-sm text-ink dark:text-gray-100">
-            <input type="checkbox" class="h-5 w-5 accent-brand" checked={pageBreaks} disabled={phase === 'working'} onChange={(e) => setPageBreaks((e.target as HTMLInputElement).checked)} />
-            Start a new Word page where each PDF page begins
-          </label>
           <p class="rounded-control bg-surface p-3 text-xs leading-5 text-muted dark:bg-white/5 dark:text-gray-400">
-            You get editable text with headings, paragraphs, lists, bold and italic, in any language. Exact positions, columns, tables and images are not copied, so complex layouts will look simpler than the PDF.
+            Same pages, headings, boxes, tables and pictures as the PDF, built from normal Word paragraphs and tables, so every word and box is editable in Word, Google Docs, Pages or LibreOffice.
           </p>
           {phase === 'working' ? <ProgressBar label={progress.label || 'Reading PDF…'} value={progress.value} />
             : <button type="button" class="btn-primary min-h-12 w-full text-[15px]" onClick={convert}>Convert to Word</button>}

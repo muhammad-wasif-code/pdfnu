@@ -4,9 +4,10 @@ import AdSlot from '../components/AdSlot.astro';
 import RepairPdf from '../islands/RepairPdf';
 
 const faqs = [
-  { q: 'What kinds of damage can be repaired?', a: 'Common problems like a broken or missing cross-reference table, a cut-off end of file from an interrupted download, or wrong internal offsets. Pages whose actual content was lost can’t be brought back.' },
-  { q: 'Will repair change my PDF’s quality?', a: 'The first method is lossless: it rebuilds the file’s structure without touching content. Only if that fails does PDFSherpa rewrite the file with Ghostscript, which also keeps images at full quality.' },
+  { q: 'What kinds of damage can be repaired?', a: 'A missing or broken cross-reference table, a missing trailer or end-of-file marker, wrong internal offsets, junk before the PDF header, a damaged page tree, and streams that are cut off or partly overwritten. Pages whose content was actually lost can’t be brought back, and the result tells you which pages were affected.' },
+  { q: 'Will repair change my PDF’s quality?', a: 'No. The main method copies text, images and fonts exactly as they are and only rebuilds the structure around them. Only streams that were already damaged are rewritten from the part that could still be read. If pages are still missing, PDFSherpa also tries Ghostscript, which keeps images at full quality.' },
   { q: 'Can it repair password-protected PDFs?', a: 'No. Repair never changes protected files. If you know the password, unlock the file first with <a href="/unlock-pdf">Unlock PDF</a>.' },
+  { q: 'What do “repaired”, “partly recovered” and “can’t be recovered” mean?', a: 'Repaired: every page was found and its content is intact. Partly recovered: some pages are missing from the file or had damaged content, and the result lists them. Can’t be recovered: no page survived, usually because the file was cut off very early or overwritten.' },
   { q: 'My PDF still won’t open after repair. What now?', a: 'The data is probably truncated or overwritten. Download the file again from the original email or website, or export it again from the program that created it.' },
   { q: 'Is my PDF uploaded?', a: 'No. Repair runs entirely in your browser, so even damaged confidential files stay on your device.' },
 ];
@@ -14,11 +15,11 @@ const faqs = [
 <ToolLayout
   slug="repair-pdf"
   title="Repair PDF – Fix Damaged or Corrupted PDF Free | PDFSherpa"
-  description="Fix PDFs that won’t open, show errors or have missing pages. Lossless rebuild first, deep recovery second. Free and private: no upload."
+  description="Fix PDFs that won’t open, show errors or have missing pages. Rebuilds broken xref tables, trailers and page trees and recovers readable pages. Free and private: no upload."
   h1="Repair PDF"
   lead="Fix a PDF that won’t open, shows an error or seems to be missing pages. PDFSherpa rebuilds its structure losslessly and, if needed, recovers content, all on your device."
   howToTitle="How to Repair a PDF"
-  steps={['Select or drop the damaged PDF.', 'PDFSherpa checks it and tries a lossless rebuild, then a deep recovery.', 'Download the repaired file and check its pages.']}
+  steps={['Select or drop the damaged PDF, even one that won’t open anywhere.', 'PDFSherpa scans it, rebuilds its structure and recovers every readable page.', 'See what was fixed, then download the repaired file and check its pages.']}
   faqs={faqs}
   related={['compress-pdf', 'merge-pdf', 'split-pdf', 'pdf-to-text']}
 >
@@ -34,10 +35,12 @@ const faqs = [
 
     <h2>How it works</h2>
     <ol>
-      <li><strong>Check:</strong> PDFSherpa tests how many pages currently open.</li>
-      <li><strong>Lossless rebuild:</strong> the file is re-read leniently and written out with a fresh, correct structure, without touching content.</li>
-      <li><strong>Deep recovery:</strong> if that isn’t enough, Ghostscript reads whatever it can recover and writes a clean new PDF.</li>
-      <li><strong>Verify:</strong> the result is opened again before you download it, and the number of recovered pages is shown.</li>
+      <li><strong>Check:</strong> PDFSherpa only makes sure the file contains PDF data. It does not need to open, so badly damaged files are accepted.</li>
+      <li><strong>Scan:</strong> every object in the file is found directly in the bytes, including ones inside compressed object streams, without trusting the broken index.</li>
+      <li><strong>Rebuild:</strong> a new cross-reference table, trailer and end-of-file marker are written. A damaged page tree is rebuilt from the pages found, and lost page settings (size, fonts) are restored from the rest of the document.</li>
+      <li><strong>Salvage:</strong> streams that were cut off or partly overwritten are kept up to the last readable point.</li>
+      <li><strong>Deep recovery:</strong> if pages are still missing, Ghostscript reads the file too, and the better result is kept.</li>
+      <li><strong>Verify:</strong> the result is opened again before you download it. You see whether it was fully repaired or partly recovered, and which pages were affected.</li>
     </ol>
 
     <AdSlot variant="inline" slot="tool-article" />

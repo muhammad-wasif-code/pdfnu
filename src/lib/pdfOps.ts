@@ -494,6 +494,12 @@ function unicodeAppearance(doc: PDFDocument, te: TextEngine, field: PDFTextField
 
 /* ---------------- Repair ---------------- */
 
+/** Byte-level recovery for files that don't parse at all (see pdfRecover.ts). */
+export async function recover(input: ArrayBuffer) {
+  const { recoverPdf } = await import('./pdfRecover');
+  return recoverPdf(input);
+}
+
 /** Lossless rebuild: re-parse leniently and write a fresh cross-reference table. */
 export async function rebuild(input: ArrayBuffer) {
   const doc = await PDFDocument.load(input, { ignoreEncryption: false, throwOnInvalidObject: false, updateMetadata: false });

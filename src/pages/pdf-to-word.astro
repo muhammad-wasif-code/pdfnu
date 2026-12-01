@@ -4,8 +4,9 @@ import AdSlot from '../components/AdSlot.astro';
 import PdfToWord from '../islands/PdfToWord';
 
 const faqs = [
-  { q: 'Is the Word file editable?', a: 'Yes. The text is real Word text, not a picture. Headings use Word’s Heading 1–4 styles, so they show up in the navigation pane, and bullet lists are real Word lists.' },
-  { q: 'Will it look exactly like my PDF?', a: 'No, and that’s on purpose. A PDF stores every letter at a fixed position, which turns into a mess of text boxes when it’s forced into Word. PDFSherpa rebuilds the document as normal flowing text, so it’s easy to edit, but columns, tables and images are not copied.' },
+  { q: 'Will it look like my PDF?', a: 'Yes. Each PDF page starts a new Word page of the same size, text keeps its font, size, colour, bold and italic, and boxes, grids and bordered areas become real Word tables with the same lines. Spacing and indents follow the PDF, so forms and designed documents look the same. A line or box can sit a few points off, because nothing is pinned to an exact spot.' },
+  { q: 'Is the Word file editable?', a: 'Yes, everywhere. The text is normal Word paragraphs and tables, not text boxes or a picture, so you can click any word and type, and fill in the empty boxes of a form by clicking into the table cell.' },
+  { q: 'Why does the file scroll smoothly in Word?', a: 'It is built only from paragraphs, tables and inline pictures, with no floating frames or shapes. Word lays those out quickly, so even long documents stay small and easy to scroll.' },
   { q: 'Does it work with scanned PDFs?', a: 'Yes. If the PDF has no text layer, PDFSherpa offers to read it with OCR first, in English, Urdu or Hindi. Check names and numbers afterwards, because OCR can misread blurry text.' },
   { q: 'Does it work with Urdu, Arabic or Hindi PDFs?', a: 'Yes. Text in any language is copied into Word, and Urdu and Arabic paragraphs are marked right-to-left.' },
   { q: 'Can I open the file in Google Docs or Pages?', a: 'Yes. The .docx file works in Microsoft Word, Google Docs, Apple Pages, LibreOffice and WPS Office.' },
@@ -16,9 +17,9 @@ const faqs = [
 <ToolLayout
   slug="pdf-to-word"
   title="PDF to Word Converter – Editable DOCX, Free | PDFSherpa"
-  description="Convert PDF to an editable Word document (.docx) with headings, paragraphs and lists. Free, no signup, no watermark. Your file never leaves your device."
+  description="Convert PDF to Word (.docx) that looks like the original: same pages, fonts, boxes and tables, all as normal editable Word text. Free, no signup, no watermark. Your file never leaves your device."
   h1="PDF to Word"
-  lead="Turn a PDF into an editable Word document. Headings, paragraphs and lists come out as real Word text you can change, all converted on your device."
+  lead="Turn a PDF into a Word document that looks just like it, page for page, with boxes and tables you can type in. All converted on your device."
   howToTitle="How to Convert PDF to Word"
   steps={['Select or drop your PDF.', 'Click <strong>Convert to Word</strong>.', '<strong>Download</strong> the .docx and open it in Word or Google Docs.']}
   faqs={faqs}
@@ -29,36 +30,38 @@ const faqs = [
   <Fragment slot="content">
     <h2>What does PDF to Word do?</h2>
     <p>
-      PDF to Word reads the text inside your PDF and rebuilds it as a normal Word document. Instead of hundreds of floating text boxes, you get
-      paragraphs that re-flow when you type, headings that use Word’s own styles, and lists you can extend with the Enter key.
+      PDF to Word turns your PDF into a .docx file that follows the PDF's layout using Word's own building blocks: paragraphs with the
+      same indents and spacing, tab stops for text in columns, real tables for boxes and grids, and pictures in line with the text.
+      An application form, invoice or certificate looks the same in Word, and every word and box is editable.
     </p>
     <p>
-      It’s the right tool when you need to <strong>change the words</strong>: update a CV, reuse a report, fix a letter you only have as a PDF,
-      or copy a long document into your own template. To change a few words and keep the exact look, use <a href="/edit-pdf">Edit PDF</a> instead.
+      Nothing is placed in floating frames or text boxes, so the file stays small and Word scrolls through it smoothly, even with many pages.
     </p>
 
     <h2>Step by step</h2>
     <ol>
       <li><strong>Add your PDF.</strong> Tap <em>Select PDF</em> or drop the file on the box.</li>
-      <li><strong>Choose page breaks.</strong> Leave <em>Start a new Word page</em> on to keep the original page boundaries, or turn it off for one continuous document.</li>
-      <li><strong>Convert and download.</strong> The .docx is named after your PDF, for example <code>report.docx</code>.</li>
+      <li><strong>Convert.</strong> Click <em>Convert to Word</em>.</li>
+      <li><strong>Download.</strong> The .docx is named after your PDF, for example <code>report.docx</code>.</li>
     </ol>
 
     <AdSlot variant="inline" slot="tool-article" />
 
     <h2>What gets converted</h2>
     <ul>
-      <li><strong>Headings:</strong> text that is clearly larger than the body becomes Heading 1, 2, 3 or 4, by size.</li>
-      <li><strong>Paragraphs:</strong> lines are joined back into paragraphs, and words split with a hyphen at the end of a line are put back together.</li>
-      <li><strong>Bold and italic:</strong> emphasised words stay bold or italic, and centred lines such as titles and addresses stay centred.</li>
-      <li><strong>Lists:</strong> bullet points become a Word bullet list. Numbered items keep their original numbers (1., 2., a), b)).</li>
-      <li><strong>Page size:</strong> the Word document uses the PDF’s page size, so A4 stays A4 and Letter stays Letter.</li>
+      <li><strong>Pages:</strong> each PDF page starts a new Word page, at the PDF's page size, so A4 stays A4 and Letter stays Letter.</li>
+      <li><strong>Text:</strong> same font, size, colour, bold and italic, with the PDF's line spacing, indents and centred lines. Wrapped lines are joined back into paragraphs.</li>
+      <li><strong>Boxes and grids:</strong> bordered areas, name and date boxes and tables become Word tables with the same borders, merged cells and shading. Empty boxes are empty cells you can type into.</li>
+      <li><strong>Checkboxes:</strong> small square boxes become ☐ characters on the same line.</li>
+      <li><strong>Pictures:</strong> logos, photos and stamps are kept at their original size, in line with the text.</li>
       <li><strong>Right-to-left text:</strong> Urdu and Arabic paragraphs are marked right-to-left in Word.</li>
     </ul>
 
     <h2>Limitations</h2>
     <p>
-      Images, tables, columns, colours and fonts are not copied. Page numbers printed on the pages are removed.
+      Positions follow the PDF closely but are not pinned, so a line or box can move a few points, and text that overlaps a picture
+      (a photo box beside a title, for example) is placed next to it instead. Drawings that are not boxes or lines, like charts and
+      decorative shapes, are left out. Fonts that are not installed on the computer opening the file are replaced with a similar one.
       For forms you only need to fill in, <a href="/fill-pdf-form">Fill PDF Form</a> is easier than converting.
     </p>
 
