@@ -11,6 +11,8 @@ import ImageConverter from '../islands/ImageConverter';
 import OcrPdf from '../islands/OcrPdf';
 import { landings, landingsForTool, type Landing } from '../data/landings';
 import { getTool } from '../data/tools';
+import { landingExtras } from '../data/landingExtras';
+import { factsFor } from '../lib/landingFacts';
 
 export function getStaticPaths() {
   return landings.map((l) => ({ params: { landing: l.slug }, props: { l } }));
@@ -43,6 +45,13 @@ const RELATED: Record<Landing['tool'], string[]> = {
   'ocr-pdf': ['ocr-pdf', 'pdf-to-text', 'scan-to-pdf', 'crop-image'],
 };
 const related = RELATED[l.tool];
+const extra = landingExtras[l.slug];
+const facts = factsFor(l);
+// page-specific FAQs go before the shared privacy answer, which stays last
+const privacyAt = l.faqs.findIndex((f) => f.q === 'Is my file uploaded?');
+const faqs = extra
+  ? privacyAt < 0 ? [...l.faqs, ...extra.faqs] : [...l.faqs.slice(0, privacyAt), ...extra.faqs, ...l.faqs.slice(privacyAt)]
+  : l.faqs;
 const sizeWord = l.tool === 'resize-image' ? 'sizes' : l.tool === 'compress-pdf' || l.tool === 'compress-image' ? 'targets' : 'conversions';
 ---
 <ToolLayout
@@ -54,7 +63,7 @@ const sizeWord = l.tool === 'resize-image' ? 'sizes' : l.tool === 'compress-pdf'
   lead={l.lead}
   howToTitle={`How to ${l.h1.charAt(0).toLowerCase()}${l.h1.slice(1)}`}
   steps={steps}
-  faqs={l.faqs}
+  faqs={faqs}
   related={related}
 >
   {l.tool === 'compress-pdf' && <CompressPdf client:load initialTarget={l.target} />}
@@ -66,16 +75,31 @@ const sizeWord = l.tool === 'resize-image' ? 'sizes' : l.tool === 'compress-pdf'
   {l.tool === 'ocr-pdf' && <OcrPdf client:load initialMode={l.mode} />}
 
   <Fragment slot="content">
-    <h2>About this size</h2>
+    <h2>{l.tool === 'compress-pdf' || l.tool === 'compress-image' || l.tool === 'resize-image' ? 'About this size' : 'About this conversion'}</h2>
     {l.intro.map((p) => <p set:html={p} />)}
 
     <h2>When you need it</h2>
     <ul>{l.uses.map((u) => <li set:html={u} />)}</ul>
 
+    {facts && <>
+      <h2>{facts.heading}</h2>
+      <p>{facts.intro}</p>
+      <table>
+        <thead><tr><th scope="col">{facts.head[0]}</th><th scope="col">{facts.head[1]}</th></tr></thead>
+        <tbody>{facts.rows.map(([k, v]) => <tr><td>{k}</td><td>{v}</td></tr>)}</tbody>
+      </table>
+      {facts.note && <p class="note">{facts.note}</p>}
+    </>}
+
     <AdSlot variant="inline" slot="tool-article" />
 
     <h2>Tips</h2>
     <ul>{l.tips.map((t) => <li set:html={t} />)}</ul>
+
+    {extra && <>
+      <h2>{l.tool === 'compress-pdf' || l.tool === 'compress-image' ? 'Still too big, or rejected?' : 'If it doesn’t look right'}</h2>
+      <ul>{extra.fixes.map((t) => <li set:html={t} />)}</ul>
+    </>}
 
     <h2>{siblings.length ? `Other ${sizeWord}` : 'More options'}</h2>
     <p>
